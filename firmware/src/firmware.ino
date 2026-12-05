@@ -190,6 +190,11 @@ MAG mag;
 
 void setup() 
 {
+    // put motors in neutral first; must run after the scheduler starts
+    motor1_controller.begin();
+    motor2_controller.begin();
+    motor3_controller.begin();
+    motor4_controller.begin();
     pinMode(LED_PIN, OUTPUT);
 #ifdef ESP32
     Serial.setRxBufferSize(1024);

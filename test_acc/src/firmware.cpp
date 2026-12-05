@@ -84,6 +84,11 @@ unsigned total_motors = 4;
 
 void setup()
 {
+    // put motors in neutral first; must run after the scheduler starts
+    motor1_controller.begin();
+    motor2_controller.begin();
+    motor3_controller.begin();
+    motor4_controller.begin();
     Serial.begin(BAUDRATE);
 #ifdef LED_PIN
     pinMode(LED_PIN, OUTPUT);

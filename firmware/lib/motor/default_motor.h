@@ -50,6 +50,8 @@ inline void analogWriteResolution(uint8_t pin, uint8_t bits)
 class Generic2: public MotorInterface
 {
     private:
+        float pwm_frequency_;
+        int pwm_bits_;
         int in_a_pin_;
         int in_b_pin_;
         int pwm_pin_;
@@ -74,23 +76,29 @@ class Generic2: public MotorInterface
     public:
         Generic2(float pwm_frequency, int pwm_bits, bool invert, int pwm_pin, int in_a_pin, int in_b_pin): 
             MotorInterface(invert),
+            pwm_frequency_(pwm_frequency),
+            pwm_bits_(pwm_bits),
             in_a_pin_(in_a_pin),
             in_b_pin_(in_b_pin),
             pwm_pin_(pwm_pin)
+        {
+        }
+
+        void begin() override
         {
             if (in_a_pin_ < 0) return;
             pinMode(in_a_pin_, OUTPUT);
             pinMode(in_b_pin_, OUTPUT);
             pinMode(pwm_pin_, OUTPUT);
 
-            if(pwm_frequency > 0)
+            if(pwm_frequency_ > 0)
             {
-                analogWriteFrequency(pwm_pin_, pwm_frequency);
+                analogWriteFrequency(pwm_pin_, pwm_frequency_);
             }
-            analogWriteResolution(pwm_pin_, pwm_bits);
+            analogWriteResolution(pwm_pin_, pwm_bits_);
 
             //ensure that the motor is in neutral state during bootup
-            analogWrite(pwm_pin_, abs(0));
+            analogWrite(pwm_pin_, 0);
         }
 
         void brake() override
@@ -107,6 +115,8 @@ class Generic2: public MotorInterface
 class Generic1: public MotorInterface
 {
     private:
+        float pwm_frequency_;
+        int pwm_bits_;
         int in_pin_;
         int pwm_pin_;
 
@@ -128,21 +138,27 @@ class Generic1: public MotorInterface
     public:
         Generic1(float pwm_frequency, int pwm_bits, bool invert, int pwm_pin, int in_pin, int unused=-1): 
             MotorInterface(invert),
+            pwm_frequency_(pwm_frequency),
+            pwm_bits_(pwm_bits),
             in_pin_(in_pin),
             pwm_pin_(pwm_pin)
+        {
+        }
+
+        void begin() override
         {
             if (in_pin_ < 0) return;
             pinMode(in_pin_, OUTPUT);
             pinMode(pwm_pin_, OUTPUT);
 
-            if(pwm_frequency > 0)
+            if(pwm_frequency_ > 0)
             {
-                analogWriteFrequency(pwm_pin_, pwm_frequency);
+                analogWriteFrequency(pwm_pin_, pwm_frequency_);
             }
-            analogWriteResolution(pwm_pin_, pwm_bits);
+            analogWriteResolution(pwm_pin_, pwm_bits_);
 
             //ensure that the motor is in neutral state during bootup
-            analogWrite(pwm_pin_, abs(0));
+            analogWrite(pwm_pin_, 0);
         }
 
         void brake() override
@@ -155,6 +171,8 @@ class Generic1: public MotorInterface
 class BTS7960: public MotorInterface
 {
     private:
+        float pwm_frequency_;
+        int pwm_bits_;
         int in_a_pin_;
         int in_b_pin_;
         int pwm_max_;
@@ -186,47 +204,33 @@ class BTS7960: public MotorInterface
 
     public:
         BTS7960(float pwm_frequency, int pwm_bits, bool invert, int unused, int in_a_pin, int in_b_pin): 
-            MotorInterface(invert),
-            in_a_pin_(in_a_pin),
-            in_b_pin_(in_b_pin)
+            BTS7960(pwm_frequency, pwm_bits, invert, in_a_pin, in_b_pin)
         {
-            if (in_a_pin_ < 0) return;
-            pwm_max_ = (1 << pwm_bits) - 1;
-            pinMode(in_a_pin_, OUTPUT);
-            pinMode(in_b_pin_, OUTPUT);
-
-            if(pwm_frequency > 0)
-            {
-                analogWriteFrequency(in_a_pin_, pwm_frequency);
-                analogWriteFrequency(in_b_pin_, pwm_frequency);
-
-            }
-            analogWriteResolution(in_a_pin_, pwm_bits);
-            analogWriteResolution(in_b_pin_, pwm_bits);
-
-            //ensure that the motor is in neutral state during bootup
-            analogWrite(in_a_pin_, 0);
-            analogWrite(in_b_pin_, 0);
         }
     
         BTS7960(float pwm_frequency, int pwm_bits, bool invert, int in_a_pin, int in_b_pin): 
             MotorInterface(invert),
+            pwm_frequency_(pwm_frequency),
+            pwm_bits_(pwm_bits),
             in_a_pin_(in_a_pin),
-            in_b_pin_(in_b_pin)
+            in_b_pin_(in_b_pin),
+            pwm_max_((1 << pwm_bits) - 1)
+        {
+        }
+
+        void begin() override
         {
             if (in_a_pin_ < 0) return;
-            pwm_max_ = (1 << pwm_bits) - 1;
             pinMode(in_a_pin_, OUTPUT);
             pinMode(in_b_pin_, OUTPUT);
 
-            if(pwm_frequency > 0)
+            if(pwm_frequency_ > 0)
             {
-                analogWriteFrequency(in_a_pin_, pwm_frequency);
-                analogWriteFrequency(in_b_pin_, pwm_frequency);
-
+                analogWriteFrequency(in_a_pin_, pwm_frequency_);
+                analogWriteFrequency(in_b_pin_, pwm_frequency_);
             }
-            analogWriteResolution(in_a_pin_, pwm_bits);
-            analogWriteResolution(in_b_pin_, pwm_bits);
+            analogWriteResolution(in_a_pin_, pwm_bits_);
+            analogWriteResolution(in_b_pin_, pwm_bits_);
 
             //ensure that the motor is in neutral state during bootup
             analogWrite(in_a_pin_, 0);
@@ -270,8 +274,12 @@ class ESC: public MotorInterface
             MotorInterface(invert),
             pwm_pin_(pwm_pin)
         {
+        }
+
+        void begin() override
+        {
             if (pwm_pin_ < 0) return;
-            motor_.attach(pwm_pin);
+            motor_.attach(pwm_pin_);
             
             //ensure that the motor is in neutral state during bootup
             motor_.writeMicroseconds(1500);
