@@ -28,6 +28,10 @@ class MotorInterface
         {
         }
 
+        // Configure pins and PWM and put the motor in neutral. Call from
+        // setup(), not from a constructor: on ESP32 (IDF 6) the LEDC driver
+        // can block, which crashes before the FreeRTOS scheduler starts.
+        virtual void begin() = 0;
         virtual void brake() = 0;
         void spin(int pwm)
         {

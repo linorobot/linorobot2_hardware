@@ -50,6 +50,11 @@ String labels[4] = {"FRONT LEFT - M1: ", "FRONT RIGHT - M2: ", "REAR LEFT - M3: 
 
 void setup()
 {
+    // put motors in neutral first; must run after the scheduler starts
+    motor1_controller.begin();
+    motor2_controller.begin();
+    motor3_controller.begin();
+    motor4_controller.begin();
     Serial.begin(9600);
     while (!Serial) {
     }
