@@ -15,6 +15,10 @@
 #ifndef MOTOR_H
 #define MOTOR_H
 
+#ifdef USE_SIM_WHEELS
+    #include "sim_wheel.h"
+    #define Motor SimMotor
+#else
 // include the header of your new driver here similar to default_motor.h
 #include "default_motor.h"
 
@@ -37,6 +41,7 @@
 #ifdef USE_ESC_MOTOR_DRIVER
     // pass your built in class to Motor macro
     #define Motor ESC
+#endif
 #endif
 
 
