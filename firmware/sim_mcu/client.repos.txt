@@ -1,0 +1,14 @@
+# micro-ROS client repositories for the Linux host sim_mcu target.
+# Format: <dir under src/> <url> <branch or DISTRO> [fallback]
+eProsima/Micro-CDR                        https://github.com/eProsima/Micro-CDR.git                        ros2
+eProsima/Micro-XRCE-DDS-Client            https://github.com/eProsima/Micro-XRCE-DDS-Client.git            ros2
+uros/rclc                                 https://github.com/ros2/rclc.git                                 DISTRO rolling
+uros/micro_ros_msgs                       https://github.com/micro-ROS/micro_ros_msgs.git                  DISTRO rolling
+uros/rmw_microxrcedds                     https://github.com/micro-ROS/rmw-microxrcedds.git                DISTRO rolling
+uros/rosidl_typesupport_microxrcedds      https://github.com/micro-ROS/rosidl_typesupport_microxrcedds.git DISTRO rolling
+uros/micro_ros_utilities                  https://github.com/micro-ROS/micro_ros_utilities.git             DISTRO rolling
+ros2/common_interfaces                    https://github.com/ros2/common_interfaces.git                    DISTRO rolling
+ros2/example_interfaces                   https://github.com/ros2/example_interfaces.git                   DISTRO rolling
+ros2/rcl_interfaces                       https://github.com/ros2/rcl_interfaces.git                       DISTRO rolling
+ros2/unique_identifier_msgs               https://github.com/ros2/unique_identifier_msgs.git               DISTRO rolling
+ros2/test_interface_files                 https://github.com/ros2/test_interface_files.git                 DISTRO rolling
