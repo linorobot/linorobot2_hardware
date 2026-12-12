@@ -188,6 +188,17 @@ MAG mag;
 #define BAUDRATE 921600
 #endif
 
+// Forward declarations so firmware.ino also compiles as standard C++ (e.g. host sim_mcu)
+bool createEntities();
+bool destroyEntities();
+void fullStop();
+void moveBase();
+void publishData();
+bool syncTime();
+struct timespec getTime();
+void rclErrorLoop();
+void flashLED(int n_times);
+
 void setup() 
 {
     // put motors in neutral first; must run after the scheduler starts
@@ -630,14 +641,14 @@ bool syncTime()
     // get the current time from the agent
     RCCHECK(rmw_uros_sync_session(timeout_ms));
     if (rmw_uros_epoch_synchronized()) {
-#if (_POSIX_TIMERS > 0)
+#if (_POSIX_TIMERS > 0) && !defined(__linux__)
         // Get time in milliseconds or nanoseconds
         int64_t time_ns = rmw_uros_epoch_nanos();
     timespec tp;
     tp.tv_sec = time_ns / 1000000000;
     tp.tv_nsec = time_ns % 1000000000;
     clock_settime(CLOCK_REALTIME, &tp);
-#else
+#elif !defined(__linux__)
     unsigned long long ros_time_ms = rmw_uros_epoch_millis();
     // now we can find the difference between ROS time and uC time
     time_offset = ros_time_ms - millis();
