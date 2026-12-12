@@ -48,48 +48,6 @@ jobs:
         run: |
           pip install osrf_pycommon pyyaml
 
-      # Work around ros-tooling/setup-ros issue #892: setup-ros queries api.github.com
-      # without authentication, hitting 60 req/hr IP rate limits across public runners
-      # and causing intermittent 404 download failures. Pre-installing ros2-apt-source
-      # with GITHUB_TOKEN (and fallback) lets setup-ros detect the repo and skip that step.
-      - name: Pre-install ROS apt source
-        shell: bash
-        run: |
-          CODENAME=$(. /etc/os-release && echo ${UBUNTU_CODENAME:-${VERSION_CODENAME}})
-          PKG="ros2-apt-source"
-          if [ "$CODENAME" = "focal" ]; then
-            PKG="ros-apt-source"
-          fi
-          if ! dpkg -l "$PKG" >/dev/null 2>&1; then
-            AUTH_HEADER=()
-            if [ -n "$GITHUB_TOKEN" ]; then
-              AUTH_HEADER=(-H "Authorization: Bearer $GITHUB_TOKEN")
-            fi
-            VER=$(curl -s "${AUTH_HEADER[@]}" https://api.github.com/repos/ros-infrastructure/ros-apt-source/releases/latest | { grep -F "tag_name" || true; } | awk -F'"' '{print $4}')
-            VER=${VER:-1.2.0}
-            DEB="${PKG}_${VER}.${CODENAME}_all.deb"
-            URL="https://github.com/ros-infrastructure/ros-apt-source/releases/download/${VER}/${DEB}"
-            echo "Pre-installing ${PKG} (${VER}) for ${CODENAME}..."
-            curl --fail --location --retry 3 --retry-delay 2 -o "/tmp/${PKG}.deb" "${URL}"
-            sudo dpkg -i "/tmp/${PKG}.deb"
-            rm -f "/tmp/${PKG}.deb"
-          fi
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Setup ROS
-        uses: ros-tooling/setup-ros@v0.7
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          required-ros-distributions: ${{ inputs.ros_distro }}
-
-      - name: Install ROS 2 rmw
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ros-${{ inputs.ros_distro }}-rmw-cyclonedds-cpp ros-${{ inputs.ros_distro }}-rmw-fastrtps-cpp || true
-
       - name: Install environment
         uses: ./repo/.github/actions/platformio-env
 
@@ -102,7 +60,6 @@ jobs:
       - name: Build Calibration (test_acc)
         shell: bash
         run: |
-          source /opt/ros/${{ inputs.ros_distro }}/setup.bash
           export PATH=$PATH:~/.platformio/penv/bin
           if [ -d "repo/calibration" ]; then
             cd repo/calibration
@@ -112,36 +69,32 @@ jobs:
       - name: Build Sensor Diagnostics (test_sensors)
         shell: bash
         run: |
-          source /opt/ros/${{ inputs.ros_distro }}/setup.bash
           export PATH=$PATH:~/.platformio/penv/bin
           if [ -d "repo/test_sensors" ]; then
             cd repo/test_sensors
-            pio run -e pico2 -e esp32 -e gendrv
+            pio run -e pico2 -e esp32 -e gendrv -e yahboom
           fi
 
       - name: Build Motor Diagnostics (test_motors)
         shell: bash
         run: |
-          source /opt/ros/${{ inputs.ros_distro }}/setup.bash
           export PATH=$PATH:~/.platformio/penv/bin
           if [ -d "repo/test_motors" ]; then
             cd repo/test_motors
-            pio run -e pico2 -e esp32 -e gendrv
+            pio run -e pico2 -e esp32 -e gendrv -e yahboom
           fi
 
       - name: Build ADC Calibration (adc_calibrate)
         shell: bash
         run: |
-          source /opt/ros/${{ inputs.ros_distro }}/setup.bash
           export PATH=$PATH:~/.platformio/penv/bin
           if [ -d "repo/adc_calibrate" ]; then
             cd repo/adc_calibrate
-            pio run -e esp32 -e gendrv
+            pio run -e esp32 -e gendrv -e yahboom
           fi
       - name: Build Driver, Kinematics & LiDAR Matrix (Plan A Dynamic Build Flags)
         shell: bash
         run: |
-          source /opt/ros/${{ inputs.ros_distro }}/setup.bash
           export PATH=$PATH:~/.platformio/penv/bin
           cd repo/firmware
           echo "== Matrix 1: ESP32 with MPU6050 + QMC5883L + Skid Steer + Generic 1-IN =="
@@ -160,6 +113,9 @@ jobs:
           PLATFORMIO_BUILD_FLAGS="-D USE_BMP280" pio run -e esp32
           echo "== Matrix 8: Pico 2 with BMP280 / BME280 Barometer =="
           PLATFORMIO_BUILD_FLAGS="-D USE_BMP280" pio run -e pico2
+          echo "== Matrix 9: Simulated wheels (USE_SIM_WHEELS) on ESP32-S3 and Pico 2 =="
+          PLATFORMIO_BUILD_FLAGS="-D USE_SIM_WHEELS" pio run -e esp32s3
+          PLATFORMIO_BUILD_FLAGS="-D USE_SIM_WHEELS" pio run -e pico2
 
 
 
@@ -223,48 +179,6 @@ jobs:
         run: |
           pip install osrf_pycommon pyyaml
 
-      # Work around ros-tooling/setup-ros issue #892: setup-ros queries api.github.com
-      # without authentication, hitting 60 req/hr IP rate limits across public runners
-      # and causing intermittent 404 download failures. Pre-installing ros2-apt-source
-      # with GITHUB_TOKEN (and fallback) lets setup-ros detect the repo and skip that step.
-      - name: Pre-install ROS apt source
-        shell: bash
-        run: |
-          CODENAME=$(. /etc/os-release && echo ${UBUNTU_CODENAME:-${VERSION_CODENAME}})
-          PKG="ros2-apt-source"
-          if [ "$CODENAME" = "focal" ]; then
-            PKG="ros-apt-source"
-          fi
-          if ! dpkg -l "$PKG" >/dev/null 2>&1; then
-            AUTH_HEADER=()
-            if [ -n "$GITHUB_TOKEN" ]; then
-              AUTH_HEADER=(-H "Authorization: Bearer $GITHUB_TOKEN")
-            fi
-            VER=$(curl -s "${AUTH_HEADER[@]}" https://api.github.com/repos/ros-infrastructure/ros-apt-source/releases/latest | { grep -F "tag_name" || true; } | awk -F'"' '{print $4}')
-            VER=${VER:-1.2.0}
-            DEB="${PKG}_${VER}.${CODENAME}_all.deb"
-            URL="https://github.com/ros-infrastructure/ros-apt-source/releases/download/${VER}/${DEB}"
-            echo "Pre-installing ${PKG} (${VER}) for ${CODENAME}..."
-            curl --fail --location --retry 3 --retry-delay 2 -o "/tmp/${PKG}.deb" "${URL}"
-            sudo dpkg -i "/tmp/${PKG}.deb"
-            rm -f "/tmp/${PKG}.deb"
-          fi
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Setup ROS
-        uses: ros-tooling/setup-ros@v0.7
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          required-ros-distributions: ${{ inputs.ros_distro }}
-
-      - name: Install ROS 2 rmw
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ros-${{ inputs.ros_distro }}-rmw-cyclonedds-cpp ros-${{ inputs.ros_distro }}-rmw-fastrtps-cpp || true
-
       - name: Install environment
         uses: ./repo/.github/actions/platformio-env
           
@@ -274,7 +188,6 @@ jobs:
           ROS_DISTRO: ${{ inputs.ros_distro }}
         shell: bash
         run: |
-          source /opt/ros/${{ inputs.ros_distro }}/setup.bash
           export PATH=$PATH:~/.platformio/penv/bin
           cd repo/firmware
           pio run -e ${{ matrix.env }}
