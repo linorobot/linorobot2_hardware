@@ -1,0 +1,45 @@
+{
+    "names": {
+        "microxrcedds_client": {
+            "cmake-args": [
+                "-DBUILD_SHARED_LIBS=ON",
+                "-DUCLIENT_PROFILE_MULTITHREAD=ON",
+                "-DUCLIENT_CUSTOM_TRANSPORT_MTU=512"
+            ]
+        },
+        "microcdr": {
+            "cmake-args": [
+                "-DBUILD_SHARED_LIBS=ON"
+            ]
+        },
+        "rmw_microxrcedds": {
+            "cmake-args": [
+                "-DBUILD_SHARED_LIBS=ON",
+                "-DRMW_UXRCE_TRANSPORT=custom",
+                "-DRMW_UXRCE_MAX_NODES=1",
+                "-DRMW_UXRCE_MAX_PUBLISHERS=10",
+                "-DRMW_UXRCE_MAX_SUBSCRIPTIONS=5",
+                "-DRMW_UXRCE_MAX_SERVICES=2",
+                "-DRMW_UXRCE_MAX_CLIENTS=2",
+                "-DRMW_UXRCE_MAX_HISTORY=4",
+                "-DRMW_UXRCE_STREAM_HISTORY=4",
+                "-DRMW_UXRCE_TRANSPORT_MTU=512"
+            ]
+        },
+        "rosidl_typesupport_microxrcedds_c": {
+            "cmake-args": [
+                "-DBUILD_SHARED_LIBS=ON"
+            ]
+        },
+        "rosidl_typesupport_microxrcedds_cpp": {
+            "cmake-args": [
+                "-DBUILD_SHARED_LIBS=ON"
+            ]
+        },
+        "rclc_parameter": {
+            "cmake-args": [
+                "-DBUILD_SHARED_LIBS=ON"
+            ]
+        }
+    }
+}
