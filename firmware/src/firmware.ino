@@ -199,6 +199,25 @@ struct timespec getTime();
 void rclErrorLoop();
 void flashLED(int n_times);
 
+#if defined(ESP32) && defined(WDT_TIMEOUT)
+#include <esp_task_wdt.h>
+static void initTaskWdt(void)
+{
+#if defined(ESP_IDF_VERSION_MAJOR) && (ESP_IDF_VERSION_MAJOR >= 5)
+    esp_task_wdt_config_t cfg = {};
+    cfg.timeout_ms = (uint32_t)(WDT_TIMEOUT) * 1000U;
+    cfg.idle_core_mask = 0;
+    cfg.trigger_panic = true;
+    if (esp_task_wdt_init(&cfg) == ESP_ERR_INVALID_STATE) {
+        esp_task_wdt_reconfigure(&cfg);
+    }
+#else
+    esp_task_wdt_init(WDT_TIMEOUT, true);
+#endif
+    esp_task_wdt_add(NULL);
+}
+#endif
+
 void setup() 
 {
     // put motors in neutral first; must run after the scheduler starts
@@ -282,6 +301,9 @@ void setup()
 #ifdef BOARD_INIT_LATE // board specific setup
     BOARD_INIT_LATE
 #endif
+#if defined(ESP32) && defined(WDT_TIMEOUT)
+    initTaskWdt();
+#endif
     syslog(LOG_INFO, "%s Ready %lu", __FUNCTION__, millis());
 }
 
@@ -319,7 +341,7 @@ void loop() {
     }
     runWifis();
     runOta();
-#ifdef WDT_TIMEOUT
+#if defined(ESP32) && defined(WDT_TIMEOUT)
     esp_task_wdt_reset();
 #endif
 #ifdef BOARD_LOOP // board specific loop
