@@ -15,10 +15,10 @@
 #define OTA_H
 
 #ifdef USE_ARDUINO_OTA
-void initOta(void);
+void initOta(void (*on_start)(void) = nullptr);
 void runOta(void);
 #else
-#define initOta()
+#define initOta(...)
 #define runOta()
 #endif
 
