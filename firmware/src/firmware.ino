@@ -14,6 +14,7 @@
 #include <Arduino.h>
 #include <micro_ros_platformio.h>
 #include <limits.h>
+#include <math.h>
 #include <stdio.h>
 #if defined(__linux__)
 #include <stdlib.h>
@@ -86,6 +87,9 @@ static inline void set_microros_net_transports(IPAddress agent_ip, uint16_t agen
 #endif
 #ifndef CONTROL_TIMER
 #define CONTROL_TIMER 20 // 50Hz
+#endif
+#ifndef CMD_VEL_TIMEOUT_MS
+#define CMD_VEL_TIMEOUT_MS 200
 #endif
 #ifndef BATTERY_TIMER
 #define BATTERY_TIMER 2000 // 2 sec
@@ -277,7 +281,7 @@ void setup()
 #endif
 
     initWifis();
-    initOta();
+    initOta(fullStop);
     bool imu_ok = imu.init();
     if (!imu_ok) // take IMU failure as fatal
     {
@@ -376,6 +380,11 @@ void loop() {
             if (state == AGENT_CONNECTED) 
             {
                 rclc_executor_spin_some(&executor, RCL_MS_TO_NS(100));
+                // Enforce cmd_vel watchdog independently of executor/timer callbacks
+                if (prev_cmd_time == 0 || (millis() - prev_cmd_time) >= CMD_VEL_TIMEOUT_MS)
+                {
+                    fullStop();
+                }
             }
             break;
         case AGENT_DISCONNECTED:
@@ -388,7 +397,7 @@ void loop() {
         default:
             break;
     }
-    runWifis();
+    runWifis(fullStop);
     runOta();
 #if defined(ESP32) && defined(WDT_TIMEOUT)
     esp_task_wdt_reset();
@@ -410,6 +419,12 @@ void controlCallback(rcl_timer_t * timer, int64_t last_call_time)
 
 void twistCallback(const void * msgin) 
 {
+    (void)msgin;
+    if (!isfinite(twist_msg.linear.x) || !isfinite(twist_msg.linear.y) || !isfinite(twist_msg.angular.z))
+    {
+        fullStop();
+        return;
+    }
     digitalWrite(LED_PIN, !digitalRead(LED_PIN));
 
     prev_cmd_time = millis();
@@ -532,6 +547,8 @@ bool createEntities()
 
     // synchronize time with the agent
     syncTime();
+    prev_odom_update = millis();
+    prev_cmd_time = 0;
     digitalWrite(LED_PIN, HIGH);
 
     return true;
@@ -580,6 +597,11 @@ void fullStop()
     twist_msg.linear.y = 0.0;
     twist_msg.angular.z = 0.0;
 
+    motor1_pid.reset();
+    motor2_pid.reset();
+    motor3_pid.reset();
+    motor4_pid.reset();
+
     motor1_controller.brake();
     motor2_controller.brake();
     motor3_controller.brake();
@@ -588,34 +610,46 @@ void fullStop()
 
 void moveBase()
 {
-    // brake if there's no command received, or when it's only the first command sent
-    if(((millis() - prev_cmd_time) >= 200)) 
-    {
-        twist_msg.linear.x = 0.0;
-        twist_msg.linear.y = 0.0;
-        twist_msg.angular.z = 0.0;
-
-        digitalWrite(LED_PIN, HIGH);
-    }
-    // get the required rpm for each motor based on required velocities, and base used
-    Kinematics::rpm req_rpm = kinematics.getRPM(
-        twist_msg.linear.x, 
-        twist_msg.linear.y, 
-        twist_msg.angular.z
-    );
-
     // get the current speed of each motor
     float current_rpm1 = motor1_encoder.getRPM();
     float current_rpm2 = motor2_encoder.getRPM();
     float current_rpm3 = motor3_encoder.getRPM();
     float current_rpm4 = motor4_encoder.getRPM();
 
-    // the required rpm is capped at -/+ MAX_RPM to prevent the PID from having too much error
-    // the PWM value sent to the motor driver is the calculated PID based on required RPM vs measured RPM
-    motor1_controller.spin(motor1_pid.compute(req_rpm.motor1, current_rpm1));
-    motor2_controller.spin(motor2_pid.compute(req_rpm.motor2, current_rpm2));
-    motor3_controller.spin(motor3_pid.compute(req_rpm.motor3, current_rpm3));
-    motor4_controller.spin(motor4_pid.compute(req_rpm.motor4, current_rpm4));
+    // brake if there's no command received, or when it's only the first command sent,
+    // or if a non-finite command was received
+    bool stop_motors = (prev_cmd_time == 0) ||
+                       ((millis() - prev_cmd_time) >= CMD_VEL_TIMEOUT_MS) ||
+                       !isfinite(twist_msg.linear.x) ||
+                       !isfinite(twist_msg.linear.y) ||
+                       !isfinite(twist_msg.angular.z);
+#ifdef BATTERY_CUTOFF_VOLTAGE
+    if (prev_voltage > 1.0f && prev_voltage < BATTERY_CUTOFF_VOLTAGE)
+    {
+        stop_motors = true;
+    }
+#endif
+    if (stop_motors)
+    {
+        fullStop();
+        digitalWrite(LED_PIN, HIGH);
+    }
+    else
+    {
+        // get the required rpm for each motor based on required velocities, and base used
+        Kinematics::rpm req_rpm = kinematics.getRPM(
+            twist_msg.linear.x, 
+            twist_msg.linear.y, 
+            twist_msg.angular.z
+        );
+
+        // the required rpm is capped at -/+ MAX_RPM to prevent the PID from having too much error
+        // the PWM value sent to the motor driver is the calculated PID based on required RPM vs measured RPM
+        motor1_controller.spin(motor1_pid.compute(req_rpm.motor1, current_rpm1));
+        motor2_controller.spin(motor2_pid.compute(req_rpm.motor2, current_rpm2));
+        motor3_controller.spin(motor3_pid.compute(req_rpm.motor3, current_rpm3));
+        motor4_controller.spin(motor4_pid.compute(req_rpm.motor4, current_rpm4));
+    }
 
     Kinematics::velocities current_vel = kinematics.getVelocities(
         current_rpm1, 
@@ -625,8 +659,13 @@ void moveBase()
     );
 
     unsigned long now = millis();
-    float vel_dt = (now - prev_odom_update) / 1000.0;
+    float vel_dt = (prev_odom_update == 0) ? 0.0f : (now - prev_odom_update) / 1000.0f;
     prev_odom_update = now;
+    // Guard against large dt spikes after reconnect or long stalls
+    if (vel_dt > 0.5f)
+    {
+        vel_dt = 0.0f;
+    }
     odometry.update(
         vel_dt, 
         current_vel.linear_x, 
@@ -788,9 +827,11 @@ struct timespec getTime()
 
 void rclErrorLoop() 
 {
+    fullStop();
     while(true)
     {
         flashLED(2); // flash 2 times
+        runWifis(fullStop);
         runOta();
     }
 }

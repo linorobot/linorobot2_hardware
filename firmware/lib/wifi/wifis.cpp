@@ -61,7 +61,7 @@ void initWifis(void)
 	   WiFi.localIP().toString().c_str());
 }
 
-void runWifis(void)
+void runWifis(void (*on_disconnect)(void))
 {
     static uint8_t dis_bssid[6]; // check previous disconnected bssid to avoid repeated disconnection
     uint8_t *bssid;
@@ -81,15 +81,17 @@ void runWifis(void)
 #ifdef PICO // WiFi.BSSID api is different
         // when wifi signal is too weak, disconnect current ap and scan for strongest signal
         EXECUTE_EVERY_N_MS(2000, (WiFi.RSSI() < LOW_RSSI && (bssid = WiFi.BSSID(bssidv), memcmp(dis_bssid, bssid, 6))) ? \
-		       (memcpy(dis_bssid, bssid, 6), WiFi.disconnect()) : 0);
+		       (memcpy(dis_bssid, bssid, 6), (on_disconnect ? on_disconnect() : (void)0), WiFi.disconnect()) : 0);
 #else
         // when wifi signal is too weak, disconnect current ap and scan for strongest signal
         EXECUTE_EVERY_N_MS(2000, (WiFi.RSSI() < LOW_RSSI && (bssid = WiFi.BSSID(), memcmp(dis_bssid, bssid, 6))) ? \
-		       (memcpy(dis_bssid, bssid, 6), WiFi.disconnect()) : 0);
+		       (memcpy(dis_bssid, bssid, 6), (on_disconnect ? on_disconnect() : (void)0), WiFi.disconnect()) : 0);
 #endif
     } else {
         wifi_was_connected = false;
-        EXECUTE_EVERY_N_MS(WIFI_RETRY_INTERVAL_MS, wifiMulti.run());
+        // wifiMulti.run() blocks for several seconds during scan/reconnect;
+        // stop motors before entering a blocking reconnect.
+        EXECUTE_EVERY_N_MS(WIFI_RETRY_INTERVAL_MS, (on_disconnect ? on_disconnect() : (void)0, wifiMulti.run()));
     }
 }
 #endif // WIFI_AP_LIST
