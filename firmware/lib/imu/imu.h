@@ -44,6 +44,10 @@
     #define IMU QMI8658IMU
 #endif
 
+#ifdef USE_ICM42670_IMU
+    #define IMU ICM42670IMU
+#endif
+
 #ifndef IMU
     #define USE_FAKE_IMU
     #define IMU FakeIMU
