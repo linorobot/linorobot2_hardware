@@ -23,10 +23,10 @@
 
 #ifdef WIFI_AP_LIST
 void initWifis(void);
-void runWifis(void);
+void runWifis(void (*on_disconnect)(void) = nullptr);
 #else
 #define initWifis()
-#define runWifis()
+#define runWifis(...)
 #endif
 
 #endif
