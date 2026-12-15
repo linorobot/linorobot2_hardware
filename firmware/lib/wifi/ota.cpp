@@ -19,8 +19,11 @@
 #ifdef USE_ARDUINO_OTA
 #include <ArduinoOTA.h>
 
-void initOta(void)
+static void (*ota_on_start_cb)(void) = nullptr;
+
+void initOta(void (*on_start)(void))
 {
+    ota_on_start_cb = on_start;
     // Port defaults to 3232
     // Port defaults to 8266
     // ArduinoOTA.setPort(8266);
@@ -38,6 +41,9 @@ void initOta(void)
 
     ArduinoOTA.onStart([]() {
       pauseLidar();
+      if (ota_on_start_cb) {
+        ota_on_start_cb();
+      }
       String type;
       if (ArduinoOTA.getCommand() == U_FLASH) {
 	type = "sketch";

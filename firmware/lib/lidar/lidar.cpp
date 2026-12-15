@@ -30,6 +30,7 @@ HardwareSerial comm(LIDAR_SERIAL);
 WiFiUDP udp;
 uint8_t buf[BUFSIZE];
 static volatile bool paused = false;
+static volatile uint32_t rx_err_count = 0;
 
 void pauseLidar(void)
 {
@@ -38,19 +39,14 @@ void pauseLidar(void)
 
 void rx_err_callback(hardwareSerial_error_t err)
 {
-  static uint32_t last_ms = 0, count = 0;
-  count++;
-  if (paused)
-    return;
-  const uint32_t now = millis();
-  if (last_ms && now - last_ms < 1000)
-    return;
-  syslog(LOG_INFO, "%s err %d (x%u)", __FUNCTION__, err, (unsigned)count);
-  last_ms = now;
-  count = 0;
+  // Never call blocking UDP syslog from UART error callback/event context.
+  (void)err;
+  rx_err_count++;
 }
 
 #ifdef ESP32
+static TaskHandle_t lidar_task_handle = nullptr;
+
 static void lidar_udp_task(void *arg)
 {
   (void)arg;
@@ -126,7 +122,9 @@ void initLidar(void) {
 #endif
   comm.begin(LIDAR_BAUDRATE, SERIAL_8N1, LIDAR_RXD);
 #ifdef ESP32
-  xTaskCreate(lidar_udp_task, "lidar_udp", 4096, NULL, 2, NULL);
+  if (lidar_task_handle == nullptr) {
+    xTaskCreate(lidar_udp_task, "lidar_udp", 4096, nullptr, 2, &lidar_task_handle);
+  }
 #endif
 };
 #else
