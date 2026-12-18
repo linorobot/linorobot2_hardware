@@ -22,6 +22,10 @@
     #include "custom/gendrv_config.h"
 #endif
 
+#ifdef USE_YAHBOOM_CONFIG
+    #include "custom/yahboom_config.h"
+#endif
+
 #ifdef USE_ESP32_CONFIG
     #include "custom/esp32_config.h"
 #endif

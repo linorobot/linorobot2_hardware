@@ -30,7 +30,10 @@
 #define Encoder_h_
 #include <Arduino.h>
 
-#ifdef ESP32
+#ifdef USE_SIM_WHEELS
+#include "sim_wheel.h"
+using Encoder = SimEncoder;
+#elif defined(ESP32)
 #include <ESP32Encoder.h>
 class Encoder
 {

@@ -14,6 +14,7 @@
 #include <Arduino.h>
 #include "config.h"
 #include "syslog.h"
+#include "lidar.h"
 
 #ifdef USE_ARDUINO_OTA
 #include <ArduinoOTA.h>
@@ -36,6 +37,7 @@ void initOta(void)
     // ArduinoOTA.setPasswordHash("21232f297a57a5a743894a0e4a801fc3");
 
     ArduinoOTA.onStart([]() {
+      pauseLidar();
       String type;
       if (ArduinoOTA.getCommand() == U_FLASH) {
 	type = "sketch";

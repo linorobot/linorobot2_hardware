@@ -13,7 +13,16 @@
 // limitations under the License.
 #include <Arduino.h>
 #include <micro_ros_platformio.h>
+#include <limits.h>
 #include <stdio.h>
+#if defined(__linux__)
+#include <stdlib.h>
+#elif defined(ESP32)
+#include <esp_timer.h>
+#include <sys/time.h>
+#elif defined(ARDUINO_ARCH_RP2040)
+#include <pico/time.h>
+#endif
 
 #include <rcl/rcl.h>
 #include <rcl/error_handling.h>
@@ -87,9 +96,29 @@ static inline void set_microros_net_transports(IPAddress agent_ip, uint16_t agen
 #ifndef ENV_TIMER
 #define ENV_TIMER 1000 // 1Hz (BMP280/BME280 pressure/temperature/humidity)
 #endif
+#ifndef ROS_DOMAIN_ID
+#define ROS_DOMAIN_ID 0
+#endif
+#ifndef AGENT_PING_INTERVAL_MS
+#define AGENT_PING_INTERVAL_MS 200
+#endif
+#ifndef AGENT_PING_TIMEOUT_MS
+#define AGENT_PING_TIMEOUT_MS 100
+#endif
+#ifndef AGENT_PING_ATTEMPTS
+#define AGENT_PING_ATTEMPTS 1
+#endif
+#ifndef AGENT_LOSS_MS
+#define AGENT_LOSS_MS 1000
+#endif
+#ifndef TIME_RESYNC_MS
+#define TIME_RESYNC_MS 30000
+#endif
 
 #ifndef RCCHECK
-#define RCCHECK(fn) { rcl_ret_t temp_rc = fn; if((temp_rc != RCL_RET_OK)){rclErrorLoop();}}
+#define RCCHECK(fn) { rcl_ret_t temp_rc = fn; if((temp_rc != RCL_RET_OK)){ \
+    syslog(LOG_ERR, "%s: %s failed (rc %d), retrying", __FUNCTION__, #fn, (int)temp_rc); \
+    return false;}}
 #endif
 #ifndef RCSOFTCHECK
 #define RCSOFTCHECK(fn) { rcl_ret_t temp_rc = fn; if((temp_rc != RCL_RET_OK)){}}
@@ -146,6 +175,8 @@ unsigned long long time_offset = 0;
 unsigned long prev_cmd_time = 0;
 unsigned long prev_odom_update = 0;
 float prev_voltage;
+static bool ping_failing = false;
+static unsigned long ping_fail_since_ms = 0;
 
 enum states 
 {
@@ -188,6 +219,37 @@ MAG mag;
 #define BAUDRATE 921600
 #endif
 
+// Forward declarations so firmware.ino also compiles as standard C++ (e.g. host sim_mcu)
+bool createEntities();
+bool destroyEntities();
+void fullStop();
+void moveBase();
+void publishData();
+bool syncTime(int timeout_ms = 1000);
+static void resyncTime();
+struct timespec getTime();
+void rclErrorLoop();
+void flashLED(int n_times);
+
+#if defined(ESP32) && defined(WDT_TIMEOUT)
+#include <esp_task_wdt.h>
+static void initTaskWdt(void)
+{
+#if defined(ESP_IDF_VERSION_MAJOR) && (ESP_IDF_VERSION_MAJOR >= 5)
+    esp_task_wdt_config_t cfg = {};
+    cfg.timeout_ms = (uint32_t)(WDT_TIMEOUT) * 1000U;
+    cfg.idle_core_mask = 0;
+    cfg.trigger_panic = true;
+    if (esp_task_wdt_init(&cfg) == ESP_ERR_INVALID_STATE) {
+        esp_task_wdt_reconfigure(&cfg);
+    }
+#else
+    esp_task_wdt_init(WDT_TIMEOUT, true);
+#endif
+    esp_task_wdt_add(NULL);
+}
+#endif
+
 void setup() 
 {
     // put motors in neutral first; must run after the scheduler starts
@@ -197,6 +259,10 @@ void setup()
     motor4_controller.begin();
     pinMode(LED_PIN, OUTPUT);
 #ifdef ESP32
+    {
+        struct timeval tv0 = {0, 0};
+        settimeofday(&tv0, NULL);
+    }
     Serial.setRxBufferSize(1024);
 #if !ARDUINO_USB_CDC_ON_BOOT
     Serial.setTxBufferSize(1024);
@@ -271,6 +337,9 @@ void setup()
 #ifdef BOARD_INIT_LATE // board specific setup
     BOARD_INIT_LATE
 #endif
+#if defined(ESP32) && defined(WDT_TIMEOUT)
+    initTaskWdt();
+#endif
     syslog(LOG_INFO, "%s Ready %lu", __FUNCTION__, millis());
 }
 
@@ -282,6 +351,7 @@ void loop() {
             break;
         case AGENT_AVAILABLE:
             syslog(LOG_INFO, "%s agent available %lu", __FUNCTION__, millis());
+            ping_failing = false;
             state = (true == createEntities()) ? AGENT_CONNECTED : WAITING_AGENT;
             if (state == WAITING_AGENT) 
             {
@@ -289,8 +359,19 @@ void loop() {
             }
             break;
         case AGENT_CONNECTED:
+            resyncTime();
 #ifndef USE_STAY_CONNECTED // Stay connected. Do not ping.
-            EXECUTE_EVERY_N_MS(200, state = (RMW_RET_OK == rmw_uros_ping_agent(100, 1)) ? AGENT_CONNECTED : AGENT_DISCONNECTED;);
+            EXECUTE_EVERY_N_MS(AGENT_PING_INTERVAL_MS, {
+                if (RMW_RET_OK == rmw_uros_ping_agent(AGENT_PING_TIMEOUT_MS, AGENT_PING_ATTEMPTS)) {
+                    ping_failing = false;
+                } else if (!ping_failing) {
+                    ping_failing = true;
+                    ping_fail_since_ms = millis();
+                } else if (millis() - ping_fail_since_ms >= (unsigned long)(AGENT_LOSS_MS)) {
+                    ping_failing = false;
+                    state = AGENT_DISCONNECTED;
+                }
+            });
 #endif
             if (state == AGENT_CONNECTED) 
             {
@@ -299,6 +380,7 @@ void loop() {
             break;
         case AGENT_DISCONNECTED:
             syslog(LOG_INFO, "%s agent disconnected %lu", __FUNCTION__, millis());
+            ping_failing = false;
             fullStop();
             destroyEntities();
             state = WAITING_AGENT;
@@ -308,7 +390,7 @@ void loop() {
     }
     runWifis();
     runOta();
-#ifdef WDT_TIMEOUT
+#if defined(ESP32) && defined(WDT_TIMEOUT)
     esp_task_wdt_reset();
 #endif
 #ifdef BOARD_LOOP // board specific loop
@@ -337,8 +419,25 @@ bool createEntities()
 {
     syslog(LOG_INFO, "%s %lu", __FUNCTION__, millis());
     allocator = rcl_get_default_allocator();
-    //create init_options
-    RCCHECK(rclc_support_init(&support, 0, NULL, &allocator));
+    // create init_options with configurable ROS_DOMAIN_ID
+    rcl_init_options_t init_options = rcl_get_zero_initialized_init_options();
+    RCCHECK(rcl_init_options_init(&init_options, allocator));
+    size_t domain_id = (size_t)(ROS_DOMAIN_ID);
+#if defined(__linux__)
+    if (const char *env_domain = getenv("ROS_DOMAIN_ID")) {
+        if (*env_domain) {
+            domain_id = (size_t)strtoul(env_domain, NULL, 10);
+        }
+    }
+#endif
+    const rcl_ret_t domain_rc = rcl_init_options_set_domain_id(&init_options, domain_id);
+    if (domain_rc != RCL_RET_OK) {
+        (void)rcl_init_options_fini(&init_options);
+    }
+    RCCHECK(domain_rc);
+    const rcl_ret_t support_rc = rclc_support_init_with_options(&support, 0, NULL, &init_options, &allocator);
+    (void)rcl_init_options_fini(&init_options);
+    RCCHECK(support_rc);
     // create node
     RCCHECK(rclc_node_init_default(&node, NODE_NAME, "", &support));
     // create odometry publisher
@@ -623,41 +722,66 @@ void publishData()
 #endif
 }
 
-bool syncTime()
+#define TIME_EPOCH_MIN_S 1700000000LL // 2023-11: reject unsynced/implausible agent clocks
+static int64_t epoch_offset_us = 0;
+static bool time_synced = false;
+
+static inline int64_t monotonicUs()
 {
-    const int timeout_ms = 1000;
-    if (rmw_uros_epoch_synchronized()) return true; // synchronized previously
-    // get the current time from the agent
-    RCCHECK(rmw_uros_sync_session(timeout_ms));
-    if (rmw_uros_epoch_synchronized()) {
-#if (_POSIX_TIMERS > 0)
-        // Get time in milliseconds or nanoseconds
-        int64_t time_ns = rmw_uros_epoch_nanos();
-    timespec tp;
-    tp.tv_sec = time_ns / 1000000000;
-    tp.tv_nsec = time_ns % 1000000000;
-    clock_settime(CLOCK_REALTIME, &tp);
+#if defined(ESP32)
+    return (int64_t)esp_timer_get_time();
+#elif defined(ARDUINO_ARCH_RP2040)
+    return (int64_t)time_us_64();
 #else
-    unsigned long long ros_time_ms = rmw_uros_epoch_millis();
-    // now we can find the difference between ROS time and uC time
-    time_offset = ros_time_ms - millis();
+    return (int64_t)millis() * 1000LL;
 #endif
+}
+
+bool syncTime(int timeout_ms)
+{
+#if defined(__linux__)
+    (void)timeout_ms;
+    time_synced = true;
     return true;
+#else
+    // get the current time from the agent (never mutate CLOCK_REALTIME on MCU)
+    if (rmw_uros_sync_session(timeout_ms) != RMW_RET_OK || !rmw_uros_epoch_synchronized())
+        return false;
+    const int64_t epoch_us = rmw_uros_epoch_nanos() / 1000;
+    const int64_t now_us = monotonicUs();
+    const int64_t epoch_s = epoch_us / 1000000;
+    if (epoch_s < TIME_EPOCH_MIN_S || epoch_s > INT32_MAX) {
+        syslog(LOG_WARNING, "%s implausible epoch %lld s refused %lu",
+               __FUNCTION__, (long long)epoch_s, millis());
+        return false;
     }
-    return false;
+    epoch_offset_us = epoch_us - now_us;
+    time_offset = (unsigned long long)(epoch_offset_us / 1000);
+    time_synced = true;
+    return true;
+#endif
+}
+
+static void resyncTime()
+{
+#if !defined(__linux__)
+    if (!time_synced) {
+        EXECUTE_EVERY_N_MS(1000, { syncTime(50); });
+    } else if (TIME_RESYNC_MS > 0) {
+        EXECUTE_EVERY_N_MS(TIME_RESYNC_MS, { syncTime(50); });
+    }
+#endif
 }
 
 struct timespec getTime()
 {
     struct timespec tp = {0};
-#if (_POSIX_TIMERS > 0)
+#if defined(__linux__)
     clock_gettime(CLOCK_REALTIME, &tp);
 #else
-    // add time difference between uC time and ROS time to
-    // synchronize time with ROS
-    unsigned long long now = millis() + time_offset;
-    tp.tv_sec = now / 1000;
-    tp.tv_nsec = (now % 1000) * 1000000;
+    const int64_t us = monotonicUs() + epoch_offset_us;
+    tp.tv_sec = (time_t)(us / 1000000);
+    tp.tv_nsec = (long)((us % 1000000) * 1000);
 #endif
     return tp;
 }

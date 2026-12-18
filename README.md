@@ -41,6 +41,7 @@ Supported targets:
 * `esp32s2` / `esp32s2_wifi` (ESP32-S2)
 * `esp32s3` / `esp32s3_wifi` (ESP32-S3)
 * `gendrv` / `gendrv_wifi` (Waveshare General Driver Board)
+* `yahboom` / `yahboom_wifi` (Yahboom YB-EET01 ESP32-S3 4MB microROS Control Board)
 
 ### 📶 Unified Wireless Connectivity (WiFi OTA, Syslog & micro-ROS over WiFi), + ros-lyrical support
 
