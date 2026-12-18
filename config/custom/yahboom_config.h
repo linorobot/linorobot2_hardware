@@ -31,6 +31,7 @@
 // #define USE_MPU9150_IMU
 // #define USE_MPU9250_IMU
 // #define USE_QMI8658_IMU
+#define USE_ICM42670_IMU                 // onboard ICM-42670-P at 0x68/0x69 (docs say QMI8658; it is not)
 // #define USE_HMC5883L_MAG
 // #define USE_AK8963_MAG
 // #define USE_AK8975_MAG
