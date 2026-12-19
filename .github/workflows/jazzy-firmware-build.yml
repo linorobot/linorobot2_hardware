@@ -1,35 +1,41 @@
-name: ROS Firmware Build
+name: ROS Jazzy Firmware Build
 
 on:
   pull_request:
+    # Run on PRs to jazzy, main, devel, and upstream-pr branches
     branches:
       - jazzy
       - main
       - devel
       - 'upstream-pr/**'
+    # Don't run when the following files are changed which don't affect firmware.
     paths-ignore:
       - 'docs/**'
       - .gitignore
       - LICENSE
       - README.md
-
+  
   push:
+    # Run on pushes to jazzy, main, devel, and upstream-pr branches
     branches:
       - jazzy
       - main
       - devel
       - 'upstream-pr/**'
+    # Don't run when the following files are changed which don't affect firmware.
     paths-ignore:
       - 'docs/**'
       - .gitignore
       - LICENSE
       - README.md
-
+  
   # Run Fridays at midnight to detect flakiness and broken dependencies
   schedule:
     - cron: '0 0 * * FRI'
 
+  # Allow manual triggering
   workflow_dispatch:
+
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -37,17 +43,10 @@ concurrency:
 
 jobs:
   firmware:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - ros_distro: jazzy
-            os: ubuntu-24.04
-          - ros_distro: lyrical
-            os: ubuntu-24.04
-          - ros_distro: rolling
-            os: ubuntu-24.04
+    # The current file calls the firmware workflow with the following parameters
     uses: ./.github/workflows/reusable-platformio-ci.yml
     with:
-      ros_distro: ${{ matrix.ros_distro }}
-      os: ${{ matrix.os }}
+      ros_distro: jazzy
+      os: ubuntu-24.04
+      # The reference field will be set to 'jazzy' only if the event that triggered the workflow is schedule. Otherwise, it will be left blank.
+      reference: ${{ github.event_name == 'schedule' && 'jazzy' || '' }}
