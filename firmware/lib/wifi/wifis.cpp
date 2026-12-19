@@ -38,7 +38,6 @@ static void wifiAwake(void)
 {
 #if defined(ARDUINO_ARCH_ESP32)
     WiFi.setSleep(false);
-    esp_wifi_set_max_tx_power(60); // 15 dBm: avoids PA saturation / 3.3V droop
 #elif defined(ARDUINO_ARCH_RP2040)
     WiFi.noLowPowerMode();
 #endif
