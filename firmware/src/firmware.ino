@@ -119,9 +119,14 @@ static inline void set_microros_net_transports(IPAddress agent_ip, uint16_t agen
 #define TIME_RESYNC_MS 30000
 #endif
 
+// Default RCCHECK: log the failure, flash the status LED twice so the board
+// is visibly retrying even without USE_SYSLOG, then abort entity creation.
+// flashLED blocks ~1.3 s, which is harmless here: the agent is not connected
+// yet and the motors are stopped.
 #ifndef RCCHECK
 #define RCCHECK(fn) { rcl_ret_t temp_rc = fn; if((temp_rc != RCL_RET_OK)){ \
     syslog(LOG_ERR, "%s: %s failed (rc %d), retrying", __FUNCTION__, #fn, (int)temp_rc); \
+    flashLED(2); \
     return false;}}
 #endif
 #ifndef RCSOFTCHECK
@@ -232,7 +237,6 @@ void publishData();
 bool syncTime(int timeout_ms = 1000);
 static void resyncTime();
 struct timespec getTime();
-void rclErrorLoop();
 void flashLED(int n_times);
 
 #if defined(ESP32) && defined(WDT_TIMEOUT)
@@ -823,17 +827,6 @@ struct timespec getTime()
     tp.tv_nsec = (long)((us % 1000000) * 1000);
 #endif
     return tp;
-}
-
-void rclErrorLoop() 
-{
-    fullStop();
-    while(true)
-    {
-        flashLED(2); // flash 2 times
-        runWifis(fullStop);
-        runOta();
-    }
 }
 
 void flashLED(int n_times)
