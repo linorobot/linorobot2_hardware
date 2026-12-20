@@ -268,14 +268,4 @@ ROBOT ORIENTATION
 // #define BOARD_LOOP {}
 // #define JOINT_STATE_SUBSCRIBER "joint_states"
 
-#ifdef USE_SYSLOG
-#define RCCHECK(fn) { rcl_ret_t temp_rc = fn; if((temp_rc != RCL_RET_OK)){ \
-    syslog(LOG_ERR, "%s RCCHECK failed %d", __FUNCTION__, temp_rc); \
-    }}
-#else
-#define RCCHECK(fn) { rcl_ret_t temp_rc = fn; if((temp_rc != RCL_RET_OK)){ \
-    flashLED(3); \
-    }} // do not block
-#endif
-
 #endif
