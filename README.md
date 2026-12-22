@@ -38,7 +38,6 @@ Supported targets:
 * `pico2w` / `pico2w_wifi` (Raspberry Pi Pico 2 W - RP2350)
 * `picow` / `picow_wifi` (Raspberry Pi Pico W - RP2040)
 * `esp32` / `esp32_wifi` (ESP32)
-* `esp32s2` / `esp32s2_wifi` (ESP32-S2)
 * `esp32s3` / `esp32s3_wifi` (ESP32-S3)
 * `gendrv` / `gendrv_wifi` (Waveshare General Driver Board)
 * `yahboom` / `yahboom_wifi` (Yahboom YB-EET01 ESP32-S3 4MB microROS Control Board)
@@ -46,7 +45,7 @@ Supported targets:
 ### 📶 Unified Wireless Connectivity (WiFi OTA, Syslog & micro-ROS over WiFi), + ros-lyrical support
 
 Linorobot2 supports wireless connectivity across **Raspberry Pi Pico W (`rpipicow` / RP2040)**, **Pico 2 W (`rpipico2w` / RP2350)**, and the **ESP32 family**
-(ESP32, ESP32-S2, ESP32-S3, Waveshare General Driver Board) on ROS2 jazzy and lyrical
+(ESP32, ESP32-S3, Waveshare General Driver Board) on ROS2 jazzy and lyrical
 releases:
 
 * **High-Speed USB Serial micro-ROS with Background WiFi**: Runs micro-ROS at full native bandwidth over USB Serial (`/dev/ttyACM0` / `/dev/ttyUSB0`) for deterministic, low-latency velocity control and odometry, while simultaneously maintaining a background WiFi connection for wireless ArduinoOTA flashing and real-time remote Syslog telemetry.
@@ -282,7 +281,7 @@ cd linorobot2_hardware/test_sensors
 pio run -e <your_board> -t upload
 ```
 
-Supported board environments: `pico`, `pico2`, `esp32`, `esp32s2`, `esp32s3`, `gendrv`.
+Supported board environments: `pico`, `pico2`, `esp32`, `esp32s3`, `gendrv`.
 
 This utility scans the I2C bus (`i2cdetect`) and continuously streams real-time sensor measurements:
 
@@ -533,7 +532,7 @@ cd linorobot2_hardware/test_motors
 pio run -e <your_board> -t upload
 ```
 
-Supported board environments: `pico`, `pico2`, `esp32`, `esp32s2`, `esp32s3`, `gendrv`.
+Supported board environments: `pico`, `pico2`, `esp32`, `esp32s3`, `gendrv`.
 
 When flashed, the firmware spins each motor forward and in reverse for a controlled cycle, printing real-time RPM, max linear velocity, and calculated stopping distance via Serial (`921600` baud) and Syslog:
 
@@ -551,7 +550,7 @@ cd linorobot2_hardware/test_acc
 pio run -e <your_board> -t upload
 ```
 
-Supported board environments: `pico`, `pico2`, `esp32`, `esp32s2`, `esp32s3`, `gendrv`.
+Supported board environments: `pico`, `pico2`, `esp32`, `esp32s3`, `gendrv`.
 
 When flashed, the firmware measures kinematic linear/angular velocities, calculates discrete derivative accelerations ($m/s^2$, $rad/s^2$), correlates with IMU linear acceleration, and outputs time to reach 90% velocity along with stopping distance via Serial (`921600` baud) and Syslog:
 
@@ -572,7 +571,7 @@ cd linorobot2_hardware/adc_calibrate
 pio run -e <your_esp32_board> -t upload
 ```
 
-Supported board environments: `esp32`, `esp32s2`, `esp32s3`, `gendrv`.
+Supported board environments: `esp32`, `esp32s3`, `gendrv`.
 
 When flashed, the firmware executes 500 DAC calibration sweeps, calculates linear interpolation values, and dumps the formatted C Look-Up Table array (`ADC_LUT[4096]`) to the serial console at `115200` baud.
 
