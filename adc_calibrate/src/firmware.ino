@@ -21,10 +21,10 @@
 
 #include <Arduino.h>
 
-// Only the classic ESP32 and the ESP32-S2 carry a true hardware DAC.
+// Only the classic ESP32 carries a true hardware DAC.
 // ESP32-S3 / C3 / C6 / H2 (and every non-ESP32 MCU: RP2040/RP2350, Teensy…)
 // have none, so this calibration cannot run there.
-#if defined(CONFIG_IDF_TARGET_ESP32) || defined(CONFIG_IDF_TARGET_ESP32S2) || \
+#if defined(CONFIG_IDF_TARGET_ESP32) || \
     (defined(ESP32) && !defined(CONFIG_IDF_TARGET_ESP32S3) && !defined(CONFIG_IDF_TARGET_ESP32C3) && \
      !defined(CONFIG_IDF_TARGET_ESP32C6) && !defined(CONFIG_IDF_TARGET_ESP32C2) && !defined(CONFIG_IDF_TARGET_ESP32H2))
 #define HAS_HARDWARE_DAC 1
@@ -43,15 +43,10 @@
 #define ADC_PIN BATTERY_PIN
 
 // GPIO wired to the ADC input for the sweep. Selectable from the config engine
-// (config/custom/<robot>_config.h). Hardware DAC pins:
-//   ESP32     -> GPIO25 (DAC1, default) or GPIO26 (DAC2)
-//   ESP32-S2  -> GPIO17 (DAC1) or GPIO18 (DAC2)
+// (config/custom/<robot>_config.h). Hardware DAC pin:
+//   ESP32 -> GPIO25 (DAC1, default) or GPIO26 (DAC2)
 #ifndef DAC_PIN
-#if defined(CONFIG_IDF_TARGET_ESP32S2)
-#define DAC_PIN 17
-#else
 #define DAC_PIN 25
-#endif
 #endif
 
 float Results[4097];
@@ -86,7 +81,7 @@ void dumpRes2() {
 
 void setup() {
 #ifdef HAS_HARDWARE_DAC
-    dacWrite(DAC_PIN, 0);   // Arduino-core pin-based DAC (ESP32 / ESP32-S2)
+    dacWrite(DAC_PIN, 0);   // Arduino-core pin-based DAC (classic ESP32)
     analogReadResolution(12);
 #endif
     Serial.begin(BAUDRATE);
@@ -159,7 +154,7 @@ void loop() {
     Serial.println((int)Results[4095]);
     Serial.println("};");
 #else
-    Serial.println(F("ADC calibration LUT generation needs a hardware DAC - only the ESP32 and ESP32-S2 have one."));
+    Serial.println(F("ADC calibration LUT generation needs a hardware DAC - only the classic ESP32 has one."));
 #endif
 
     while (1) {
