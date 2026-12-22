@@ -69,10 +69,13 @@ ROBOT ORIENTATION
 #define MOTOR_OPERATING_VOLTAGE 12          // motor's operating voltage (used to calculate max RPM)
 #define MOTOR_POWER_MAX_VOLTAGE 12          // max voltage of the motor's power source (used to calculate max RPM)
 #define MOTOR_POWER_MEASURED_VOLTAGE 12     // current voltage reading of the power connected to the motor (used for calibration)
-#define COUNTS_PER_REV1 887                 // wheel1 encoder's no of ticks per rev
-#define COUNTS_PER_REV2 887                 // wheel2 encoder's no of ticks per rev
-#define COUNTS_PER_REV3 887                 // wheel3 encoder's no of ticks per rev
-#define COUNTS_PER_REV4 887                 // wheel4 encoder's no of ticks per rev
+// The ESP32-S3's PCNT counts half-quadrature (attachHalfQuad, 2x): half the full-quadrature
+// 887 the same MC200 motors count on a Pico/Pico 2 PIO or a UNO Q STM32 (120 rpm motor
+// batches measure ~473). Re-measure with test_motors and a tachometer.
+#define COUNTS_PER_REV1 444                 // wheel1 encoder's no of ticks per rev
+#define COUNTS_PER_REV2 444                 // wheel2 encoder's no of ticks per rev
+#define COUNTS_PER_REV3 444                 // wheel3 encoder's no of ticks per rev
+#define COUNTS_PER_REV4 444                 // wheel4 encoder's no of ticks per rev
 #define WHEEL_DIAMETER 0.075                // wheel's diameter in meters
 #define LR_WHEELS_DISTANCE 0.205            // distance between left and right wheels
 #define PWM_BITS 10                         // PWM Resolution of the microcontroller
