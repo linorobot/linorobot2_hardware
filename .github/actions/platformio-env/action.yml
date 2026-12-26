@@ -21,7 +21,7 @@ runs:
           echo "apt failed (attempt $attempt/4), retrying in 15s..."
           sleep 15
         done
-        curl -fsSL -o get-platformio.py https://raw.githubusercontent.com/platformio/platformio-core-installer/master/get-platformio.py
+        curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o get-platformio.py https://raw.githubusercontent.com/platformio/platformio-core-installer/master/get-platformio.py
         python3 get-platformio.py
         echo 'export PATH=$PATH:~/.platformio/penv/bin' >> ~/.bashrc
 
